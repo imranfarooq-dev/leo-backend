@@ -1,5 +1,7 @@
 # leo-backend
 
+[![CI](https://github.com/imranfarooq-dev/leo-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/imranfarooq-dev/leo-backend/actions/workflows/ci.yml)
+
 Backend service for Leo, built with NestJS and deployed on Railway.
 
 ## Environment setup
