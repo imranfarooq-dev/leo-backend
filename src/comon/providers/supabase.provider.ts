@@ -11,7 +11,13 @@ export const SupabaseClientProvider: Provider = {
     const supabaseKey = configService.get<string>('supabase.supabaseKey');
 
     if (!supabaseKey || !supabaseUrl) {
-      throw new Error('Supabase secret is not defined');
+      console.warn(
+        'Supabase credentials are not set; Supabase features are disabled until SUPABASE_URL and SUPABASE_KEY are provided.',
+      );
+      return createClient<Database>(
+        'https://placeholder.supabase.co',
+        'placeholder-key',
+      );
     }
 
     return createClient<Database>(supabaseUrl, supabaseKey);
