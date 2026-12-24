@@ -1,4 +1,4 @@
-name: deploy
+name: Deploy
 
 on:
   push:
@@ -9,25 +9,31 @@ concurrency:
   group: deploy-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
-  packages: read
-
 jobs:
   deploy:
     runs-on: [self-hosted]
+    permissions:
+      contents: read
+      packages: read
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Log in to GHCR
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+      - name: Configure docker config
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/.docker"
+          printf '{"auths":{}}' > "$GITHUB_WORKSPACE/.docker/config.json"
+          ln -sf "$HOME/.docker/cli-plugins" "$GITHUB_WORKSPACE/.docker/cli-plugins"
+          echo "DOCKER_CONFIG=$GITHUB_WORKSPACE/.docker" >> "$GITHUB_ENV"
+          echo "DOCKER_HOST=unix://$HOME/.docker/run/docker.sock" >> "$GITHUB_ENV"
 
-      - name: Pull image
-        run: docker compose pull
+      - name: Prepare environment
+        run: if [ ! -f .env ] && [ -f .env.example ]; then cp .env.example .env; fi
+
+      - name: Pull images
+        run: docker compose pull --ignore-pull-failures
 
       - name: Start services
-        run: docker compose up -d
+        run: docker compose up -d --build --remove-orphans
 
-      - name: Prune old images
+      - name: Prune dangling images
         run: docker image prune -f
