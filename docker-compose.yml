@@ -1,37 +1,53 @@
 services:
-  leo-backend-local:
+  api:
+    image: ghcr.io/imranfarooq-dev/leo-backend:latest
     build:
       context: .
-      dockerfile: Dockerfile.local
-      target: development
+    restart: unless-stopped
     ports:
-      - '4000:4000'
-    volumes:
-      - .:/app
-      - /app/node_modules
-    environment:
-      NODE_ENV: development
-    env_file:
-      - .env.local
-  leo-backend-dev:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      target: production
-    ports:
-      - '4000:4000'
-    environment:
-      NODE_ENV: development
-    env_file:
-      - .env.development
-  leo-backend-prod:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      target: production
-    ports:
-      - '4000:4000'
+      - "${PORT:-4000}:4000"
     environment:
       NODE_ENV: production
+      PORT: 4000
+      REDISHOST: redis
+      REDISPORT: 6379
     env_file:
-      - .env.production
+      - path: .env
+        required: false
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - backend
+      - edge
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:4000/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+networks:
+  backend:
+    driver: bridge
+    internal: true
+  edge:
+    driver: bridge
+
+volumes:
+  redis-data:

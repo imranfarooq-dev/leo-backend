@@ -1,94 +1,63 @@
-# -------- Build stage -------- 
-FROM node:20.19.0-slim AS builder
+FROM node:20-bookworm-slim AS builder
 
-ARG SENTRY_AUTH_TOKEN
-ENV SENTRY_AUTH_TOKEN=$SENTRY_AUTH_TOKEN
+ENV HUSKY=0
 
-# Install libvips dependencies
-RUN apt-get update && apt-get install -y \
-    build-essential python3 meson ninja-build wget \
-    gobject-introspection libglib2.0-dev \
-    libgirepository1.0-dev \
-    libexpat1-dev libfftw3-dev libgif-dev libgsf-1-dev \
-    libheif-dev libde265-dev libx265-dev libtiff-dev libspng-dev \
-    libjpeg-dev libpng-dev libexif-dev librsvg2-dev  \
-    libwebp-dev libtiff5-dev pkg-config libopenjp2-7-dev \
-    libpango1.0-dev libcairo2-dev \
-    procps
-
-# Install libvips 
-RUN cd /tmp \
-    && wget https://github.com/libvips/libvips/releases/download/v8.16.1/vips-8.16.1.tar.xz \
-    && tar xf vips-8.16.1.tar.xz \
-    && cd vips-8.16.1 \
-    && meson setup build \
-    && cd build \
-    && meson compile \
-    && meson test \
-    && meson install \
-    && ldconfig \
-    && cd / \
-    && rm -rf /tmp/vips-8.16.1* \
-    && apt-get clean && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    python3 \
+    pkg-config \
+    libcairo2-dev \
+    libpango1.0-dev \
+    libjpeg-dev \
+    libgif-dev \
+    librsvg2-dev \
+    libpixman-1-dev \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-# Copy package files and install dependencies (including dev for build tools)
 COPY package*.json ./
 RUN npm ci
 
-# Copy source and compile TypeScript to JavaScript
 COPY . .
-RUN npm run build 
+RUN npx nest build \
+    && mkdir -p dist/assets \
+    && cp -r public/fonts dist/assets
 
-# Remove development dependencies after build to reduce size
 RUN npm prune --omit=dev
 
 
-# -------- Production stage -------- 
-FROM node:20.19.0-slim AS production
+FROM node:20-bookworm-slim AS production
 
-# Install libvips dependencies
-RUN apt-get update && apt-get install -y \
-    build-essential python3 meson ninja-build wget \
-    gobject-introspection libglib2.0-dev \
-    libgirepository1.0-dev \
-    libexpat1-dev libfftw3-dev libgif-dev libgsf-1-dev \
-    libheif-dev libde265-dev libx265-dev libtiff-dev libspng-dev \
-    libjpeg-dev libpng-dev libexif-dev librsvg2-dev  \
-    libwebp-dev libtiff5-dev pkg-config libopenjp2-7-dev \
-    libpango1.0-dev libcairo2-dev \
-    procps
+ENV NODE_ENV=production
+ENV PORT=4000
 
-# Install libvips 
-RUN cd /tmp \
-    && wget https://github.com/libvips/libvips/releases/download/v8.16.1/vips-8.16.1.tar.xz \
-    && tar xf vips-8.16.1.tar.xz \
-    && cd vips-8.16.1 \
-    && meson setup build \
-    && cd build \
-    && meson compile \
-    && meson test \
-    && meson install \
-    && ldconfig \
-    && cd / \
-    && rm -rf /tmp/vips-8.16.1* \
-    && apt-get clean && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    tini \
+    libcairo2 \
+    libpango-1.0-0 \
+    libpangocairo-1.0-0 \
+    libjpeg62-turbo \
+    libgif7 \
+    librsvg2-2 \
+    libpixman-1-0 \
+    libpng16-16 \
+    libfontconfig1 \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-# Copy built application and production node_modules from builder
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/package*.json ./
+COPY --from=builder --chown=node:node /app/dist ./dist
+COPY --from=builder --chown=node:node /app/node_modules ./node_modules
+COPY --from=builder --chown=node:node /app/package*.json ./
+COPY --from=builder --chown=node:node /app/public ./public
 
-# Reinstall sharp against the runtime libraries
-ENV SHARP_FORCE_GLOBAL_LIBVIPS=1
-RUN npm uninstall sharp && npm install --build-from-source sharp
+USER node
 
-# Expose the application port
 EXPOSE 4000
 
-# Set Node environment to production and define the startup command
-ENV NODE_ENV=production
-CMD ["npm", "run", "start:prod"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD node -e "require('http').get('http://127.0.0.1:'+(process.env.PORT||4000)+'/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"
+
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["node", "dist/src/main.js"]

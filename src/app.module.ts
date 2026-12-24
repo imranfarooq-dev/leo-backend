@@ -15,6 +15,7 @@ import { ListsDocumentsModule } from '@/src/lists-documents/lists-documents.modu
 import { SearchModule } from './search/search.module';
 import { SubscriptionModule } from './subscription/subscription.module';
 import { CreditModule } from './credit/credit.module';
+import { HealthModule } from '@/src/health/health.module';
 import SupabaseConfig from '@/src/config/supabase.config';
 import StripeConfig from '@/src/config/stripe.config';
 import ApiConfig from '@/src/config/api.config';
@@ -70,6 +71,7 @@ import { ClerkAuthGuard } from './comon/guards/clerk.auth.guard';
     SearchModule,
     SubscriptionModule,
     CreditModule,
+    HealthModule,
   ],
   providers: [
     {

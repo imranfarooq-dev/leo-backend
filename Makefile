@@ -1,20 +1,48 @@
-docker-local:
-	docker compose up --build --force-recreate leo-backend-local --remove-orphans
+IMAGE ?= ghcr.io/imranfarooq-dev/leo-backend
+TAG ?= latest
+PORT ?= 4000
 
-docker-local-clean:
-	docker compose build --no-cache && docker compose up --force-recreate leo-backend-local --remove-orphans
+.PHONY: help build up down restart logs ps health publish config shell
 
-docker-dev:
-	docker compose up --build --force-recreate leo-backend-dev --remove-orphans
+help:
+	@echo "Targets:"
+	@echo "  build    Build the production image locally"
+	@echo "  up       Start api + redis (build if needed) and wait for health"
+	@echo "  down     Stop and remove the stack"
+	@echo "  restart  Recreate the api service"
+	@echo "  logs     Follow api logs"
+	@echo "  ps       Show stack status"
+	@echo "  health   Probe the /health endpoint"
+	@echo "  config   Validate the compose file"
+	@echo "  shell    Open a shell in the running api container"
+	@echo "  publish  Build and push $(IMAGE):$(TAG) to GHCR"
 
-docker-dev-clean:
-	docker compose build --no-cache && docker compose up --force-recreate leo-backend-dev --remove-orphans
+build:
+	./scripts/build.sh $(IMAGE) $(TAG)
 
-docker-prod:
-	docker compose up --build --force-recreate leo-backend-prod --remove-orphans
+up:
+	./scripts/up.sh
 
-docker-prod-clean:
-	docker compose build --no-cache && docker compose up --force-recreate leo-backend-prod --remove-orphans
+down:
+	./scripts/down.sh
 
-docker-stop:
-	docker compose down --rmi all --remove-orphans
+restart:
+	docker compose up -d --no-deps --build api
+
+logs:
+	docker compose logs -f api
+
+ps:
+	docker compose ps
+
+health:
+	./scripts/health-check.sh $(PORT)
+
+config:
+	docker compose config
+
+shell:
+	docker compose exec api sh
+
+publish:
+	./scripts/publish.sh $(IMAGE) $(TAG)

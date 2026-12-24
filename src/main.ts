@@ -67,6 +67,8 @@ async function bootstrap() {
     app.useStaticAssets(path.join(__dirname, '..', 'dist', 'assets'));
   }
 
+  app.enableShutdownHooks();
+
   const port = process.env.PORT ?? 4000;
   await app.listen(port);
 }
