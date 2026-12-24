@@ -1,6 +1,9 @@
 {
   "name": "leo-backend",
   "version": "0.1.5",
+  "engines": {
+    "node": ">=20"
+  },
   "description": "",
   "author": "",
   "private": true,
